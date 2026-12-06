@@ -28,7 +28,7 @@ Backup/DR: Recovery Services Vault with Geo-Redundant storage + daily VM backups
 
 ## Required Azure DevOps setup
 
-Create one Azure Resource Manager service connection named `Azure-Terraform-Connection` (or change the YAML variable).
+Create one Azure Resource Manager service connection named `Azure-Terraform-Connection` (or change the YAML variable). Grant its identity the required resource deployment permissions, `AcrPush` on the ACR, and `Storage Blob Data Contributor` on the Terraform state container. The deployment identity must also be allowed to create the VM's `AcrPull` role assignment.
 
 Create these secret pipeline variables:
 
@@ -39,7 +39,7 @@ Create these secret pipeline variables:
 - `TF_ALERT_EMAIL`
 - `TF_APPROVER_EMAIL`
 
-The service connection identity needs permission to create/manage the resources in the target subscription/resource group. For a production implementation, scope permissions to the required resource groups and use workload identity federation rather than client secrets.
+The service connection identity needs permission to create/manage the resources in the target subscription/resource group. The pipeline uses Microsoft Entra ID for Terraform state access (`use_azuread_auth=true`). The VM uses its system-assigned managed identity to pull from ACR; the ACR admin account is disabled. The pipeline identity needs permission to create the `AcrPull` role assignment. For production, scope permissions tightly and use workload identity federation.
 
 ## Remote Terraform state
 
@@ -89,4 +89,4 @@ For a production multi-region DR design, add Azure Site Recovery or a warm-stand
 7. Approve the Terraform plan.
 8. Open the printed Application Gateway URL.
 
-Never commit real passwords, private keys, tfstate files, or service-principal secrets.
+Never commit real passwords, private keys, tfstate files, or service-principal secrets. The saved Terraform plan artifact can contain sensitive values; restrict artifact access and retention.
