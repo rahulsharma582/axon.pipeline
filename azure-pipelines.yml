@@ -18,7 +18,7 @@ variables:
 - group: Axion-Preprod-Secrets
 
 - name: terraformVersion
-  value: '1.9.8'
+  value: '1.14.8'
 
 - name: azureServiceConnection
   value: 'Azure-Terraform-Connection'
@@ -185,18 +185,8 @@ stages:
           # --------------------------------------------------
           # Get Terraform backend access key
           # --------------------------------------------------
-          $backendAccessKey = az storage account keys list `
-            --resource-group "$(stateResourceGroup)" `
-            --account-name "$(stateStorageAccount)" `
-            --query "[0].value" `
-            -o tsv
-
-          if ([string]::IsNullOrWhiteSpace($backendAccessKey)) {
-            throw "Unable to retrieve Terraform state storage account key."
-          }
-
-          # Terraform AzureRM backend uses this environment variable
-          $env:ARM_ACCESS_KEY = $backendAccessKey
+          # Authenticate to the state container through Microsoft Entra ID.
+          # The service connection requires Storage Blob Data Contributor on the container.
 
           # --------------------------------------------------
           # Terraform backend
@@ -206,7 +196,8 @@ stages:
             -backend-config="resource_group_name=$(stateResourceGroup)" `
             -backend-config="storage_account_name=$(stateStorageAccount)" `
             -backend-config="container_name=$(stateContainer)" `
-            -backend-config="key=$(stateKey)"
+            -backend-config="key=$(stateKey)" `
+            -backend-config="use_azuread_auth=true"
 
           # --------------------------------------------------
           # Terraform plan
@@ -326,17 +317,8 @@ stages:
           # Terraform backend authentication
           # ==================================================
 
-          $backendAccessKey = az storage account keys list `
-            --resource-group "$(stateResourceGroup)" `
-            --account-name "$(stateStorageAccount)" `
-            --query "[0].value" `
-            -o tsv
-
-          if ([string]::IsNullOrWhiteSpace($backendAccessKey)) {
-            throw "Unable to retrieve Terraform state storage account key."
-          }
-
-          $env:ARM_ACCESS_KEY = $backendAccessKey
+          # Authenticate to the state container through Microsoft Entra ID.
+          # The service connection requires Storage Blob Data Contributor on the container.
 
 
           # ==================================================
@@ -348,7 +330,8 @@ stages:
             -backend-config="resource_group_name=$(stateResourceGroup)" `
             -backend-config="storage_account_name=$(stateStorageAccount)" `
             -backend-config="container_name=$(stateContainer)" `
-            -backend-config="key=$(stateKey)"
+            -backend-config="key=$(stateKey)" `
+            -backend-config="use_azuread_auth=true"
 
 
           # ==================================================
@@ -396,29 +379,6 @@ stages:
 
           docker push "$loginServer/axion:$(imageTag)"
           # ==================================================
-          # Get ACR admin credentials
-          # ==================================================
-
-          $acrUsername = az acr credential show `
-            --name $acr `
-            --query "username" `
-            -o tsv
-
-          $acrPassword = az acr credential show `
-            --name $acr `
-            --query "passwords[0].value" `
-            -o tsv
-
-          if ([string]::IsNullOrWhiteSpace($acrUsername)) {
-            throw "Unable to retrieve ACR username."
-          }
-
-          if ([string]::IsNullOrWhiteSpace($acrPassword)) {
-            throw "Unable to retrieve ACR password."
-          }
-
-
-          # ==================================================
           # Deploy Axion to private VM
           # ==================================================
 
@@ -427,7 +387,8 @@ stages:
 
           set -euo pipefail
 
-          echo '$acrPassword' | sudo docker login $loginServer -u '$acrUsername' --password-stdin
+          az login --identity --output none
+          az acr login --name $acr
 
           sudo docker pull $loginServer/axion:$(imageTag)
 
