@@ -1,11 +1,11 @@
 project_name = "axion"
 environment  = "preprod"
 location     = "Central India"
-dt_location  = "South India"
+dr_location  = "South India"
 admin_username = "azureadmin"
 
-# Set these securely in Azure DevOps pipeline variables; do not commit real values.
-admin_ssh_public_key    = "ssh-rsa AAAA..."
+# Supply these through protected Azure DevOps variables or a local untracked tfvars file.
+admin_ssh_public_key    = "REPLACE_WITH_YOUR_OPENSSH_PUBLIC_KEY"
 postgres_admin_username = "axionadmin"
-postgres_admin_password = "CHANGE-ME"
+postgres_admin_password = "REPLACE_WITH_A_STRONG_SECRET"
 alert_email             = "your-email@example.com"
